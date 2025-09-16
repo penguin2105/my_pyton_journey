@@ -1,0 +1,336 @@
+import speech_recognition as sr
+import pyttsx3
+import datetime
+import webbrowser
+import os
+import random
+import requests
+import time
+
+import pyjokes
+import subprocess
+import json
+import wolframalpha
+
+# Инициализация голосового движка
+class VoiceAssistant:
+    def __init__(self):
+        self.engine = pyttsx3.init()
+        self.recognizer = sr.Recognizer()
+        self.microphone = sr.Microphone()
+        
+        # Настройка голоса
+        voices = self.engine.getProperty('voices')
+        self.engine.setProperty('voice', voices[1].id)  # 0 - мужской, 1 - женский
+        self.engine.setProperty('rate', 180)  # Скорость речи
+        self.engine.setProperty('volume', 0.9)  # Громкость
+        
+        # Ключи API (замените на свои)
+        self.wolfram_app_id = "YOUR_WOLFRAM_APP_ID"
+        
+        print("🎵 Голосовой помощник инициализирован!")
+
+    def speak(self, text):
+        """Произносит текст"""
+        print(f"🤖 Ассистент: {text}")
+        self.engine.say(text)
+        self.engine.runAndWait()
+
+    def listen(self):
+        """Слушает и распознает речь"""
+        try:
+            with self.microphone as source:
+                print("🎤 Слушаю...")
+                self.recognizer.adjust_for_ambient_noise(source, duration=1)
+                audio = self.recognizer.listen(source, timeout=5, phrase_time_limit=5)
+            
+            text = self.recognizer.recognize_google(audio, language="ru-RU")
+            print(f"👤 Вы сказали: {text}")
+            return text.lower()
+            
+        except sr.UnknownValueError:
+            self.speak("Извините, я не расслышала. Повторите, пожалуйста.")
+            return ""
+        except sr.RequestError:
+            self.speak("Проблемы с подключением к интернету. Проверьте соединение.")
+            return ""
+        except sr.WaitTimeoutError:
+            return ""
+        except Exception as e:
+            print(f"Ошибка распознавания: {e}")
+            return ""
+
+    def get_time(self):
+        """Возвращает текущее время"""
+        now = datetime.datetime.now()
+        return f"Сейчас {now.strftime('%H:%M')}"
+
+    def get_date(self):
+        """Возвращает текущую дату"""
+        now = datetime.datetime.now()
+        days = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
+        months = ["января", "февраля", "марта", "апреля", "мая", "июня", 
+                 "июля", "августа", "сентября", "октября", "ноября", "декабря"]
+        return f"Сегодня {now.day} {months[now.month-1]} {now.year} года, {days[now.weekday()]}"
+
+    def open_website(self, site_name):
+        """Открывает веб-сайты"""
+        sites = {
+            "youtube": "https://youtube.com",
+            "google": "https://google.com",
+            "вконтакте": "https://vk.com",
+            "github": "https://github.com",
+            "яндекс": "https://yandex.ru",
+            "почта": "https://gmail.com",
+            "новости": "https://news.google.com"
+        }
+        
+        if site_name in sites:
+            webbrowser.open(sites[site_name])
+            return f"Открываю {site_name}"
+        return "Не знаю такой сайт"
+
+    def search_web(self, query):
+        """Ищет в интернете"""
+        webbrowser.open(f"https://www.google.com/search?q={query}")
+        return f"Ищу {query} в Google"
+
+    def tell_joke(self):
+        """Рассказывает шутку"""
+        jokes = [
+            "Почему программисты так плохо танцуют? У них нет алгоритма!",
+            "Как называется утка-программист? Дак-типизированная!",
+            "Почему Python боится змей? Потому что они его питоны!",
+            "Сколько программистов нужно, чтобы вкрутить лампочку? Ни одного, это hardware проблема!",
+            "Что сказал Java разработчик после установки Python? Теперь я змеелов!",
+            "Почему компьютер никогда не болеет? У него есть антивирус!"
+        ]
+        return random.choice(jokes)
+
+    def get_weather(self, city="Москва"):
+        """Получает погоду (упрощенная версия)"""
+        try:
+            # Здесь можно подключить API погоды (OpenWeatherMap и т.д.)
+            weather_responses = [
+                f"В {city} сегодня солнечно, +20°C, отличная погода!",
+                f"В {city} облачно, возможен дождь, +15°C, возьмите зонт",
+                f"В {city} ясно, +22°C, прекрасный день для прогулки",
+                f"В {city} прохладно, +10°C, одевайтесь теплее",
+                f"В {city} небольшой дождь, +18°C, не забудьте плащ"
+            ]
+            return random.choice(weather_responses)
+        except:
+            return "Не удалось получить данные о погоде"
+
+    def set_timer(self, minutes):
+        """Устанавливает таймер"""
+        try:
+            minutes = int(minutes)
+            self.speak(f"Таймер установлен на {minutes} минут")
+            time.sleep(minutes * 60)
+            self.speak("Время вышло! Таймер сработал!")
+            return "Таймер завершен"
+        except:
+            return "Не удалось установить таймер"
+
+    def open_application(self, app_name):
+        """Открывает приложения"""
+        apps = {
+            "блокнот": "notepad",
+            "калькулятор": "calc",
+            "браузер": "start chrome",
+            "проводник": "explorer",
+            "word": "winword",
+            "excel": "excel"
+        }
+        
+        if app_name in apps:
+            try:
+                os.system(apps[app_name])
+                return f"Открываю {app_name}"
+            except:
+                return f"Не удалось открыть {app_name}"
+        return "Не знаю такое приложение"
+
+    def get_news(self):
+        """Получает новости (упрощенная версия)"""
+        news_items = [
+            "В мире технологий: выпущен новый процессор с улучшенной производительностью",
+            "Экономические новости: курс рубля стабилизировался",
+            "Научное открытие: ученые обнаружили новую планету в зоне обитаемости",
+            "Спортивные новости: наша сборная победила в международных соревнованиях",
+            "Культурные события: открывается новый художественный музей"
+        ]
+        return "Последние новости: " + random.choice(news_items)
+
+    def calculate(self, expression):
+        """Выполняет математические вычисления"""
+        try:
+            # Простые вычисления
+            if "+" in expression:
+                parts = expression.split("+")
+                result = float(parts[0]) + float(parts[1])
+            elif "-" in expression:
+                parts = expression.split("-")
+                result = float(parts[0]) - float(parts[1])
+            elif "*" in expression:
+                parts = expression.split("*")
+                result = float(parts[0]) * float(parts[1])
+            elif "/" in expression:
+                parts = expression.split("/")
+                result = float(parts[0]) / float(parts[1])
+            else:
+                return "Не понимаю математическое выражение"
+            
+            return f"Результат: {result}"
+        except:
+            return "Не удалось вычислить выражение"
+
+    def process_command(self, command):
+        """Обрабатывает команды"""
+        if not command:
+            return "Я вас не расслышала, повторите пожалуйста"
+
+        # Базовые команды
+        if any(word in command for word in ["привет", "здравствуй", "хай", "добрый день"]):
+            greetings = ["Привет!", "Здравствуйте!", "Добрый день!", "Рада вас слышать!"]
+            return random.choice(greetings)
+        
+        elif any(word in command for word in ["как дела", "как ты", "как жизнь"]):
+            responses = ["Отлично! Готова помочь!", "Прекрасно! Что пожелаете?", "Все хорошо, спасибо!"]
+            return random.choice(responses)
+        
+        elif any(word in command for word in ["время", "который час", "сколько времени"]):
+            return self.get_time()
+        
+        elif any(word in command for word in ["дата", "число", "какое число", "какой день"]):
+            return self.get_date()
+        
+        elif any(word in command for word in ["открой сайт", "зайди на", "открой"]):
+            for site in ["youtube", "google", "вконтакте", "github", "яндекс", "почта"]:
+                if site in command:
+                    return self.open_website(site)
+            return "Какой сайт открыть?"
+        
+        elif any(word in command for word in ["найди", "поиск", "найти", "ищи"]):
+            query = command.replace("найди", "").replace("поиск", "").replace("найти", "").replace("ищи", "").strip()
+            if query:
+                return self.search_web(query)
+            return "Что искать?"
+        
+        elif any(word in command for word in ["расскажи шутку", "пошути", "шутка", "рассмеши"]):
+            return self.tell_joke()
+        
+        elif any(word in command for word in ["погода", "weather"]):
+            if "в москве" in command:
+                return self.get_weather("Москва")
+            elif "в питере" in command or "в санкт-петербурге" in command:
+                return self.get_weather("Санкт-Петербург")
+            else:
+                return self.get_weather()
+        
+        elif any(word in command for word in ["таймер", "засеки время", "поставь таймер"]):
+            if "на 5 минут" in command:
+                return self.set_timer(5)
+            elif "на 10 минут" in command:
+                return self.set_timer(10)
+            elif "на 30 минут" in command:
+                return self.set_timer(30)
+            return "На сколько минут установить таймер?"
+        
+        elif any(word in command for word in ["открой", "запусти"]):
+            for app in ["блокнот", "калькулятор", "браузер", "проводник", "word", "excel"]:
+                if app in command:
+                    return self.open_application(app)
+            return "Какое приложение открыть?"
+        
+        elif any(word in command for word in ["новости", "что нового"]):
+            return self.get_news()
+        
+        elif any(word in command for word in ["посчитай", "вычисли", "сколько будет"]):
+            # Простые математические операции
+            if "плюс" in command or "+" in command:
+                return self.calculate(command.replace("плюс", "+").replace(" ", ""))
+            elif "минус" in command or "-" in command:
+                return self.calculate(command.replace("минус", "-").replace(" ", ""))
+            elif "умножить" in command or "*" in command:
+                return self.calculate(command.replace("умножить на", "*").replace(" ", ""))
+            elif "разделить" in command or "/" in command:
+                return self.calculate(command.replace("разделить на", "/").replace(" ", ""))
+        
+        elif any(word in command for word in ["спасибо", "благодарю"]):
+            return "Всегда пожалуйста! Обращайтесь!"
+        
+        elif any(word in command for word in ["пока", "выход", "заверши", "стоп", "до свидания"]):
+            return "До свидания! Было приятно пообщаться!"
+        
+        else:
+            return "Извините, я не поняла команду. Попробуйте сказать что-то другое"
+
+    def run(self):
+        """Основной цикл работы"""
+        self.speak("Голосовой помощник запущен! Готов к работе!")
+        
+        while True:
+            command = self.listen()
+            
+            if command in ["пока", "выход", "стоп", "заверши"]:
+                self.speak("До свидания! Было приятно пообщаться!")
+                break
+                
+            response = self.process_command(command)
+            if response:
+                self.speak(response)
+
+# Дополнительные функции для расширения возможностей
+class AdvancedVoiceAssistant(VoiceAssistant):
+    def __init__(self):
+        super().__init__()
+        self.engine.setProperty('rate', 200)  # Более быстрая речь
+        
+    def set_reminder(self, time_text, reminder_text):
+        """Устанавливает напоминание"""
+        # Здесь можно реализовать логику напоминаний
+        return f"Напоминание установлено на {time_text}: {reminder_text}"
+    
+    def play_music(self):
+        """Воспроизводит музыку"""
+        music_dir = "C:/Music"  # Укажите путь к вашей музыке
+        if os.path.exists(music_dir):
+            songs = os.listdir(music_dir)
+            if songs:
+                os.startfile(os.path.join(music_dir, random.choice(songs)))
+                return "Включаю музыку"
+        return "Музыкальная коллекция не найдена"
+    
+    def tell_story(self):
+        """Рассказывает короткую историю"""
+        stories = [
+            "Жил-был один программист, который так любил код, что женился на клавиатуре...",
+            "В далекой галактике один робот учил других роботов говорить по-человечески...",
+            "Однажды искусственный интеллект решил, что люди слишком медленные и начал им помогать..."
+        ]
+        return random.choice(stories)
+
+# Запуск помощника
+if __name__ == "__main__":
+    print("🎯 Голосовой помощник запускается...")
+    print("🎯 Доступные команды:")
+    print("   • Привет, как дела")
+    print("   • Который час, какое число")
+    print("   • Открой сайт (YouTube, Google и др.)")
+    print("   • Найди что-нибудь в интернете")
+    print("   • Расскажи шутку")
+    print("   • Какая погода")
+    print("   • Таймер на X минут")
+    print("   • Новости")
+    print("   • Пока/Выход - для завершения")
+    
+    assistant = VoiceAssistant()
+    
+    try:
+        assistant.run()
+    except KeyboardInterrupt:
+        print("\n👋 До свидания!")
+    except Exception as e:
+        print(f"❌ Ошибка: {e}")
